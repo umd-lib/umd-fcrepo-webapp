@@ -52,6 +52,13 @@
       <version>${fcrepo.version}</version>
       <type>war</type>
     </dependency>
+    <!-- for compiling against the fcrepo/Shiro auth classes; the jars are already in the fcrepo-webapp war -->
+    <dependency>
+      <groupId>org.fcrepo</groupId>
+      <artifactId>fcrepo-auth-common</artifactId>
+      <version>${fcrepo.version}</version>
+      <scope>provided</scope>
+    </dependency>
     <!-- AWS STS for ocfl-s3 IRSA support (fcrepo/fcrepo#2312); remove once fcrepo.version includes it.
          Keep the version in sync with the AWS SDK version bundled in the fcrepo-webapp war. -->
     <dependency>

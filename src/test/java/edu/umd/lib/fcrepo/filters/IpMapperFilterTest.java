@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import edu.umd.lib.fcrepo.services.IpManagerService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.ServletException;
 
@@ -24,7 +25,7 @@ public class IpMapperFilterTest {
   private MockFilterChain mockChain = null;
   private MockWebServer mockWebServer = null;
   private MockResponse successContains4 = null;
-  
+
   private IpMapperFilter ipMapperFilter = null;
 
   private static final String HEADER_NAME = "TEST-IPMAPPER-HEADER";
@@ -55,10 +56,13 @@ public class IpMapperFilterTest {
     mockWebServer = new MockWebServer();
     mockWebServer.start();
 
+    IpManagerService ipManagerService = new IpManagerService();
+    ipManagerService.setEndpointURL(mockWebServer.url("/check").toString());
+
     ipMapperFilter = new IpMapperFilter();
     ipMapperFilter.setHeaderName(HEADER_NAME);
-    ipMapperFilter.setIpManagerServiceUrl(mockWebServer.url("/check").toString());
-    
+    ipMapperFilter.setIpManagerService(ipManagerService);
+
     mockRequest = new MockHttpServletRequest();
     mockResponse = new MockHttpServletResponse();
     mockChain = new MockFilterChain();

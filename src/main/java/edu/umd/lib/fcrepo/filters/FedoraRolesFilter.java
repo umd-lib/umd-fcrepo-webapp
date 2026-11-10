@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.security.Principal;
 
 import edu.umd.lib.fcrepo.services.LdapRoleLookupService;
-import edu.umd.lib.fcrepo.requests.ProvideRolesRequestWrapper;
+import edu.umd.lib.fcrepo.wrappers.ProvideRolesWrapper;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
@@ -44,8 +44,10 @@ public class FedoraRolesFilter implements Filter {
   @Override
   public void doFilter(final ServletRequest request, final ServletResponse response, final FilterChain chain) throws IOException, ServletException {
     final HttpServletRequest httpRequest = (HttpServletRequest) request;
-    if (httpRequest.getUserPrincipal() != null) {
-      final Principal principal = httpRequest.getUserPrincipal();
+    final Principal principal = httpRequest.getUserPrincipal();
+    logger.debug("Request method {}", httpRequest.getMethod());
+    logger.debug("Request URI {}", httpRequest.getRequestURI());
+    if (principal != null) {
       logger.info("User principal found in request: {}", principal);
       final String userName = principal.toString();
 
@@ -54,20 +56,15 @@ public class FedoraRolesFilter implements Filter {
       if (role != null) {
         logger.info("User {} has role {}", userName, role);
         // wrap the request so that it will answer "true" for the correct roles
-        chain.doFilter(new ProvideRolesRequestWrapper(httpRequest, role), response);
+        chain.doFilter(new ProvideRolesWrapper(httpRequest, role), response);
       } else {
-        logger.debug("No fedora roles found for user {}", userName);
+        logger.info("No fedora roles found for user {}", userName);
         chain.doFilter(httpRequest, response);
       }
     } else {
-      logger.debug("No user principal in request");
+      logger.info("No user principal in request");
       chain.doFilter(httpRequest, response);
     }
-  }
-
-  @Override
-  public void destroy() {
-
   }
 
   /**
@@ -93,7 +90,7 @@ public class FedoraRolesFilter implements Filter {
         logger.debug("No role found in session");
     }
 
-    // Retrieve role from LDAP 
+    // Retrieve role from LDAP
     logger.debug("Attempting to retrieve role for {} from LDAP", userName);
     final String role = ldapRoleLookupService.getRole(userName);
     logger.debug("User {} has role {} from LDAP", userName, role);

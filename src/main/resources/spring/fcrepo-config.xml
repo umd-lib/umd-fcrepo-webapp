@@ -86,8 +86,11 @@
     </property>
   </bean>
 
+  <bean name="ipManagerService" class="edu.umd.lib.fcrepo.services.IpManagerService">
+    <property name="endpointURL" value="${IP_MANAGER_SERVICE_URL}/check"/>
+  </bean>
+
   <bean name="ipMapperFilter" class="edu.umd.lib.fcrepo.filters.IpMapperFilter">
     <property name="headerName" value="${IP_MAPPING_HEADER_NAME}"/>
-    <property name="ipManagerServiceUrl" value="${IP_MANAGER_SERVICE_URL}"/>
   </bean>
 </beans>

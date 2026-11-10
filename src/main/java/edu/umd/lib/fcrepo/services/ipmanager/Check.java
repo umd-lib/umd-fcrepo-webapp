@@ -1,4 +1,4 @@
-package edu.umd.lib.fcrepo.filters.ipmanager;
+package edu.umd.lib.fcrepo.services.ipmanager;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 

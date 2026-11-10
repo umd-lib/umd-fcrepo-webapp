@@ -1,9 +1,8 @@
 package edu.umd.lib.fcrepo.filters;
 
-import edu.umd.lib.fcrepo.requests.ProvideRequestURLRequestWrapper;
+import edu.umd.lib.fcrepo.wrappers.ProvideRequestURLWrapper;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -15,11 +14,6 @@ import java.io.IOException;
 
 public class ReverseProxyFilter implements Filter {
   private static final Logger logger = LoggerFactory.getLogger(ReverseProxyFilter.class);
-
-  @Override
-  public void init(FilterConfig filterConfig) throws ServletException {
-
-  }
 
   @Override
   public void doFilter(final ServletRequest request, final ServletResponse response, final FilterChain chain) throws IOException, ServletException {
@@ -35,14 +29,10 @@ public class ReverseProxyFilter implements Filter {
     // otherwise, just go on to the next filter with no modification to the request
     if (forwardedHost != null || forwardedProto != null) {
       logger.debug("Wrapping request to use forwarded host {} and protocol {}", forwardedHost, forwardedProto);
-      chain.doFilter(new ProvideRequestURLRequestWrapper(httpRequest, forwardedHost, forwardedProto), response);
+      chain.doFilter(new ProvideRequestURLWrapper(httpRequest, forwardedHost, forwardedProto), response);
     } else {
       chain.doFilter(request, response);
     }
   }
 
-  @Override
-  public void destroy() {
-
-  }
 }

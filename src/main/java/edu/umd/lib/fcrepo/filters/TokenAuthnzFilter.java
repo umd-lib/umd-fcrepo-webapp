@@ -2,8 +2,8 @@ package edu.umd.lib.fcrepo.filters;
 
 import edu.umd.lib.fcrepo.services.AuthTokenService;
 import edu.umd.lib.fcrepo.services.LdapRoleLookupService;
-import edu.umd.lib.fcrepo.requests.ProvideRolesRequestWrapper;
-import edu.umd.lib.fcrepo.requests.ProvideUserPrincipalRequestWrapper;
+import edu.umd.lib.fcrepo.wrappers.ProvideRolesWrapper;
+import edu.umd.lib.fcrepo.wrappers.ProvideUserPrincipalWrapper;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
 import io.jsonwebtoken.JwtException;
@@ -91,13 +91,8 @@ public class TokenAuthnzFilter implements Filter {
     }
   }
 
-  @Override
-  public void destroy() {
-
-  }
-
   private HttpServletRequest requestWithUserAndRole(HttpServletRequest request, Principal userPrincipal, String role) {
-    return new ProvideRolesRequestWrapper(new ProvideUserPrincipalRequestWrapper(request, userPrincipal), role);
+    return new ProvideRolesWrapper(new ProvideUserPrincipalWrapper(request, userPrincipal), role);
   }
 
   private String determineRole(final Claims tokenBody) {

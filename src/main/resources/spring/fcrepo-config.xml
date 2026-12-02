@@ -86,14 +86,21 @@
     </property>
   </bean>
 
-  <!-- Replaces fcrepo's "headerProvider" bean (defined in org.fcrepo.webapp.AuthConfig), which
-       can cause the wrong user to be recorded as "created by"/"modified by". An XML bean
-       definition takes precedence over an @Bean method with the same name. This bean is
-       only used when "fcrepo.auth.principal.header.enabled" is true. -->
+  <!-- Replacements for beans in fcrepo's Shiro filter chain (defined in org.fcrepo.webapp.AuthConfig).
+       fcrepo's principal providers leave their principals in the session and pick the user at random,
+       which can cause the wrong user to be recorded as "created by"/"modified by". These versions keep
+       the added principals to one request and choose the user deliberately.
+       An XML bean definition takes precedence over an @Bean method with the same name. -->
+  <bean name="servletContainerAuthFilter" class="edu.umd.lib.fcrepo.filters.RequestScopedServletContainerAuthFilter"/>
+
+  <!-- only used when "fcrepo.auth.principal.header.enabled" is true -->
   <bean name="headerProvider" class="edu.umd.lib.fcrepo.filters.RequestScopedHeaderPrincipalProvider">
     <property name="headerName" value="#{authPropsConfig.authPrincipalHeaderName}"/>
     <property name="separator" value="#{authPropsConfig.authPrincipalHeaderSeparator}"/>
   </bean>
+
+  <!-- only used when "fcrepo.auth.principal.delegate.enabled" is true (the default) -->
+  <bean name="delegatedPrincipalProvider" class="edu.umd.lib.fcrepo.filters.RequestScopedDelegateHeaderPrincipalProvider"/>
 
   <bean name="ipMapperFilter" class="edu.umd.lib.fcrepo.filters.IpMapperFilter">
     <property name="headerName" value="${IP_MAPPING_HEADER_NAME}"/>

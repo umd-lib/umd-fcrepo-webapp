@@ -1,18 +1,19 @@
-package edu.umd.lib.fcrepo.requests;
+package edu.umd.lib.fcrepo.wrappers;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.security.Principal;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
-public class ProvideRolesRequestWrapper extends HttpServletRequestWrapper {
+public class ProvideRolesWrapper extends HttpServletRequestWrapper {
     private final Set<String> roles;
 
-    private static final Logger logger = LoggerFactory.getLogger(ProvideRolesRequestWrapper.class);
+    private static final Logger logger = LoggerFactory.getLogger(ProvideRolesWrapper.class);
 
     /**
      * Constructs a request object wrapping the given request, that returns
@@ -22,7 +23,7 @@ public class ProvideRolesRequestWrapper extends HttpServletRequestWrapper {
      * @param role additional role that returns true for isUserInRole()
      * @throws IllegalArgumentException if the request is null
      */
-    public ProvideRolesRequestWrapper(HttpServletRequest request, String role) {
+    public ProvideRolesWrapper(HttpServletRequest request, String role) {
         this(request, new HashSet<>(Collections.singleton(role)));
     }
 
@@ -34,7 +35,7 @@ public class ProvideRolesRequestWrapper extends HttpServletRequestWrapper {
      * @param roles additional roles that return true for isUserInRole()
      * @throws IllegalArgumentException if the request is null
      */
-    public ProvideRolesRequestWrapper(HttpServletRequest request, Set<String> roles) {
+    public ProvideRolesWrapper(HttpServletRequest request, Set<String> roles) {
         super(request);
         this.roles = roles;
     }
@@ -42,7 +43,12 @@ public class ProvideRolesRequestWrapper extends HttpServletRequestWrapper {
     @Override
     public boolean isUserInRole(String role) {
         if (this.roles.contains(role)) {
-            logger.debug("Found role {} for {}", role, this.getUserPrincipal().getName());
+            final Principal user = this.getUserPrincipal();
+            if (user != null) {
+                logger.debug("Found role {} for {}", role, user.getName());
+            } else {
+                logger.debug("Found role {} [no user principal in request]", role);
+            }
             return true;
         }
         // defer to the parent class

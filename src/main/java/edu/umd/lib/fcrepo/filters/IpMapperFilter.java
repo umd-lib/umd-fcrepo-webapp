@@ -1,30 +1,21 @@
 package edu.umd.lib.fcrepo.filters;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.security.Principal;
 import java.util.List;
 
-import edu.umd.lib.fcrepo.filters.ipmanager.Check;
-import edu.umd.lib.fcrepo.filters.ipmanager.CheckResponse;
-import edu.umd.lib.fcrepo.requests.HeaderRequestWrapper;
+import edu.umd.lib.fcrepo.wrappers.ReplaceHeaderWrapper;
+import edu.umd.lib.fcrepo.services.IpManagerService;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.FilterConfig;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.validator.routines.InetAddressValidator;
-import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
-import org.apache.hc.client5.http.impl.classic.HttpClients;
-import org.apache.hc.core5.http.ClassicHttpRequest;
-import org.apache.hc.core5.http.HttpEntity;
-import org.apache.hc.core5.http.io.entity.EntityUtils;
-import org.apache.hc.core5.http.io.support.ClassicRequestBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Checks a user's IP address against an IP Manager service to determine what
@@ -48,35 +39,30 @@ import tools.jackson.databind.ObjectMapper;
  * &lt;/filter>
  *
  * &lt;!-- Spring XML -->
+ * &lt;bean name="ipManagerService class="edu.umd.lib.fcrepo.services.IpManagerService">
+ *   &lt;property name="endpointURL" value="https://ipmanager.lib.umd.edu"/>
+ * &lt;/bean>
  * &lt;bean id="ipMapperFilter" class="edu.umd.lib.fcrepo.filters.IpMapperFilter">
  *   &lt;property name="headerName" value="Some-Header-Name"/>
- *   &lt;property name="ipManagerServiceUrl" value="https://ipmanager.lib.umd.edu"/>
  * &lt;/bean>
  * </pre>
  */
 public class IpMapperFilter implements Filter {
   private static final Logger logger = LoggerFactory.getLogger(IpMapperFilter.class);
 
-  private final ObjectMapper mapper = new ObjectMapper();
-
-  private String ipManagerServiceUrl;
+  /**
+   * IP Manager service to look up groups.
+   */
+  @Autowired
+  private IpManagerService ipManagerService;
 
   /**
-   * The header name we want to check for.
+   * The header name to use for the groups.
    */
   private String headerName;
 
-  @Override
-  public void init(FilterConfig filterConfig) throws ServletException {
-    headerName = filterConfig.getInitParameter("headerName");
-    if (headerName == null) {
-      logger.error("The 'headerName' parameter has not been specified.");
-      throw new ServletException("'headerName' parameter has not been set.");
-    }
-  }
-
   /**
-   * Determines which categories (if any) match a user's IP address, and adds
+   * Determines which groups (if any) match a user's IP address, and adds
    * them to the request headers using the configured header name.
    * 
    * @param servletRequest
@@ -90,73 +76,48 @@ public class IpMapperFilter implements Filter {
   public void doFilter(ServletRequest servletRequest, ServletResponse response, FilterChain chain)
       throws IOException, ServletException {
 
-    final HeaderRequestWrapper request = new HeaderRequestWrapper((HttpServletRequest) servletRequest);
+    final HttpServletRequest httpRequest = (HttpServletRequest) servletRequest;
 
-    // Check for existing header. This is necessary to prevent spoofing.
-    // If the header already exists, strip and reevaluate.
-    final String existingHeader = request.getHeader(headerName);
-    if (existingHeader != null) {
-      logger.warn("Header: '{}' found before IP mapper eval!", existingHeader);
-      request.removeHeader(headerName);
+    final Principal principal = httpRequest.getUserPrincipal();
+    logger.debug("Request method {}", httpRequest.getMethod());
+    logger.debug("Request URI {}", httpRequest.getRequestURI());
+    if (principal != null) {
+      logger.info("User principal found in request: {}", principal);
     }
 
+    // Check for existing header, and warn if it is present. This may indicate an
+    // attempt to spoof the IP lookup. However, the header will always get overridden
+    // by the value given in the constructor, so we should be safe.
+    final String existingHeaderValue = httpRequest.getHeader(headerName);
+    if (existingHeaderValue != null) {
+      logger.warn("Found {}: '{}' in request before IP mapper lookup!", headerName, existingHeaderValue);
+    }
+
+    final String headerValue = getHeaderValue(httpRequest);
+    chain.doFilter(new ReplaceHeaderWrapper(httpRequest, headerName, headerValue), response);
+  }
+
+  private String getHeaderValue(HttpServletRequest request) {
     final String userIp = getUserIp(request);
 
     if (userIp == null) {
       logger.warn("Could not find valid IP address for user. Skipping IP mapping.");
-      chain.doFilter(request, response);
-      return;
+      return null;
     }
 
-    final List<String> groups = getGroups(userIp);
+    final List<String> groups = ipManagerService.getGroups(userIp);
 
-    if (!groups.isEmpty()) {
-      final String headerValue = String.join(",", groups);
-      request.addHeader(headerName, headerValue);
-      logger.info("IP Mapper added: '{}' to header '{}' for IP {}", headerValue, headerName, userIp);
+    if (groups.isEmpty()) {
+      logger.info("No groups found for IP {}", userIp);
+      return null;
     }
 
-    // continue the filter chain
-    chain.doFilter(request, response);
+    logger.info("Found {} group(s) matching {}", groups.size(), userIp);
+    final String headerValue = String.join(",", groups);
+    logger.info("IP Mapper adding '{}' to header '{}' for IP {}", headerValue, headerName, userIp);
+    return headerValue;
   }
 
-  @Override
-  public void destroy() {
-    // Nothing to destroy
-  }
-
-  private List<String> getGroups(final String ip) {
-    try (final CloseableHttpClient httpClient = HttpClients.createDefault()) {
-      final String url = ipManagerServiceUrl + "/check?ip=" + ip;
-      final ClassicHttpRequest httpGet = ClassicRequestBuilder.get(url).build();
-      final List<String> groupURIs = httpClient.execute(httpGet, response -> {
-        final List<String> values = new ArrayList<>();
-        if (response.getCode() >= 400) {
-          // received an error response: log and return an empy list
-          logger.error("Unable to connect to {}: {} {}", url, response.getCode(), response.getReasonPhrase());
-          logger.warn("Returning empty list for IP groups");
-          return Collections.emptyList();
-        }
-        final HttpEntity entity = response.getEntity();
-        final CheckResponse checkResponse = mapper.readValue(entity.getContent(), CheckResponse.class);
-        for (Check check : checkResponse.getChecks()) {
-          if (check.isContained()) {
-            final String groupURI = check.getGroup().getId();
-            logger.debug("Adding {} to list of IP groups", groupURI);
-            values.add(groupURI);
-          }
-        }
-        // ensure the response body is fully consumed
-        EntityUtils.consume(entity);
-
-        return values;
-      });
-      Collections.sort(groupURIs);
-      return groupURIs;
-    } catch (IOException e) {
-      throw new RuntimeException(e);
-    }
-  }
 
   /**
    * Get the user's IP.
@@ -196,11 +157,11 @@ public class IpMapperFilter implements Filter {
     this.headerName = headerName;
   }
 
-  public String getIpManagerServiceUrl() {
-    return ipManagerServiceUrl;
+  public IpManagerService getIpManagerService() {
+    return ipManagerService;
   }
 
-  public void setIpManagerServiceUrl(String ipManagerServiceUrl) {
-    this.ipManagerServiceUrl = ipManagerServiceUrl;
+  public void setIpManagerService(IpManagerService ipManagerService) {
+    this.ipManagerService = ipManagerService;
   }
 }

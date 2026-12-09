@@ -1,11 +1,11 @@
-package edu.umd.lib.fcrepo.requests;
+package edu.umd.lib.fcrepo.wrappers;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
 
 import java.security.Principal;
 
-public class ProvideUserPrincipalRequestWrapper extends HttpServletRequestWrapper {
+public class ProvideUserPrincipalWrapper extends HttpServletRequestWrapper {
   private final Principal userPrincipal;
 
   /**
@@ -15,7 +15,7 @@ public class ProvideUserPrincipalRequestWrapper extends HttpServletRequestWrappe
    * @param userPrincipal user principal to return for getUserPrincipal()
    * @throws IllegalArgumentException if the request is null
    */
-  public ProvideUserPrincipalRequestWrapper(HttpServletRequest request, Principal userPrincipal) {
+  public ProvideUserPrincipalWrapper(HttpServletRequest request, Principal userPrincipal) {
     super(request);
     this.userPrincipal = userPrincipal;
   }
